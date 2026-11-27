@@ -27,6 +27,7 @@ func main(){
 	// 2. Register routes (HandleFunc)
 	mux.HandleFunc("GET /healthz", handlers.Health)
 	mux.HandleFunc("GET /listings", handlers.List(db))
+	mux.HandleFunc("DELETE /listings/{id}", handlers.DeleteListing(db))
 	  
 	// 3. Configure server (http.Server{...})
 	srv:= http.Server{
