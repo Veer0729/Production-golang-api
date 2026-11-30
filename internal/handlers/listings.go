@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	"database/sql"
-	"encoding/json"
+	"database/sql" // for our *sql.DB connection
+	"encoding/json" 
 	"log"
 	"net/http"
 	"time"
@@ -17,10 +17,20 @@ type listing struct{
 	Created_at 	time.Time 	`json:"created_at"`
 }
 
-func List(db *sql.DB) http.HandlerFunc{
-	return func(w http.ResponseWriter, r *http.Request){
+type listingHandler struct{
+	db *sql.DB
+}
 
-		rows, err:= db.Query( // opens a network connection to Postgres and starts streaming rows back.
+func NewListingHandler(db *sql.DB) *listingHandler {
+	return &listingHandler{
+		db: db,
+	}
+}
+
+func (lh listingHandler) List(w http.ResponseWriter, r *http.Request){
+	ctx := r.Context()
+
+		rows, err:= lh.db.QueryContext(ctx, // opens a network connection to Postgres and starts streaming rows back.
 			// db.Query = "borrow a connection + send SQL + stream results" all in one call.
 			`SELECT id, title, description, prices, city, created_at
 			FROM listings
@@ -55,22 +65,20 @@ func List(db *sql.DB) http.HandlerFunc{
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(listings)
-	}
-} 
+}
 
 // TO delete one of our listing
-func DeleteListing(db *sql.DB) http.HandlerFunc{
-	return func(w http.ResponseWriter, r *http.Request){
+func  (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request){
+		ctx := r.Context()
 		id := r.PathValue("id")
 
-		_, err := db.Exec(
+		_, err := lh.db.ExecContext(ctx,
 			`DELETE FROM listings WHERE id = $1`, id)
 			if err != nil {
-				log.Printf("delete: %w", err)
+				log.Printf("delete: %v", err)
 				http.Error(w, "interal error", http.StatusInternalServerError)
 				return 
 			}
 
 		w.WriteHeader(http.StatusNoContent)
-	}
 }

@@ -24,10 +24,12 @@ func main(){
 	// 1. Create router (mux)
 	mux:= http.NewServeMux() // Our private router
 
+	lh := handlers.NewListingHandler(db)
+
 	// 2. Register routes (HandleFunc)
 	mux.HandleFunc("GET /healthz", handlers.Health)
-	mux.HandleFunc("GET /listings", handlers.List(db))
-	mux.HandleFunc("DELETE /listings/{id}", handlers.DeleteListing(db))
+	mux.HandleFunc("GET /listings", lh.List)
+	mux.HandleFunc("DELETE /listings/{id}", lh.Delete)
 	  
 	// 3. Configure server (http.Server{...})
 	srv:= http.Server{
