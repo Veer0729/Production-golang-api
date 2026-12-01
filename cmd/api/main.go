@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/Veer0729/olx_golang/internal/config"
@@ -19,12 +21,20 @@ func main(){
 		log.Fatalf("main.db.connect: %v", err)
 	}
 
+	// structured logging
+	handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		AddSource: true,
+		Level: slog.LevelInfo,
+	})
+	logger := slog.New(handler)
+	slog.SetDefault(logger)
+
 	fmt.Println("Database Connected...")
 	fmt.Println("server is starting...")
 	// 1. Create router (mux)
 	mux:= http.NewServeMux() // Our private router
 
-	lh := handlers.NewListingHandler(db)
+	lh := handlers.NewListingHandler(db, logger)
 
 	// 2. Register routes (HandleFunc)
 	mux.HandleFunc("GET /healthz", handlers.Health)
