@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/Veer0729/olx_golang/internal/middleware"
 )
 
 type listing struct{
@@ -80,12 +82,13 @@ func (lh listingHandler) List(w http.ResponseWriter, r *http.Request){
 // TO delete one of our listing
 func  (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request){
 		ctx := r.Context()
+		requestId := middleware.RequestIDFromContext(ctx) // ID "travels" from the middleware down to your methods
 		id := r.PathValue("id") // r.PathValue("id") extracts the {id} from your route pattern
 
 		_, err := lh.db.ExecContext(ctx, // ExecContext = run SQL that doesn't return rows (DELETE, INSERT, UPDATE).
 			`DELETE FROM listings WHERE id = $1`, id) // $1 = a placeholder. The driver safely inserts id here → prevents SQL injection.
 			if err != nil {
-				lh.logger.Error("delete failed", "listing_id", id, "err", err)
+				lh.logger.Error("delete failed", "listing_id", id, "requestId", requestId, "err", err)
 				http.Error(w, "interal error", http.StatusInternalServerError)
 				return 
 			}
