@@ -7,15 +7,18 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-
+	"github.com/Veer0729/olx_golang/internal/httpx"
 	"github.com/Veer0729/olx_golang/internal/middleware"
 )
 
+// YWe use this struct in two places:
+// Reading from the DB — rows.Scan(&l.ID, &l.Title, ...) stuffs each Postgres row into a listing struct.
+// Sending JSON to the client — json.Encode(listings) converts the slice of structs into JSON using the json:"..." tags.
 type listing struct{
 	ID 			string 		`json:"id"`
 	Title 		string 		`json:"title"`
 	Description string 		`json:"description"`
-	Price 		string 		`json:"price"`
+	Price 		int64 		`json:"price"`
 	City 		string 		`json:"city"`
 	Created_at 	time.Time 	`json:"created_at"`
 }
@@ -89,9 +92,41 @@ func  (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request){
 			`DELETE FROM listings WHERE id = $1`, id) // $1 = a placeholder. The driver safely inserts id here → prevents SQL injection.
 			if err != nil {
 				lh.logger.Error("delete failed", "listing_id", id, "requestId", requestId, "err", err)
-				http.Error(w, "interal error", http.StatusInternalServerError)
+				// http.Error(w, "interal error", http.StatusInternalServerError)
+				httpx.Error(w, http.StatusInternalServerError, "Somehting went wrong", httpx.CodeInternalServerError)
 				return 
 			}
 
 		w.WriteHeader(http.StatusNoContent)
+}
+
+func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request){
+	ctx := r.Context()
+	requestId := middleware.RequestIDFromContext(ctx) // ID "travels" from the middleware down to your methods
+
+	var req listing
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		lh.logger.Error("failed to decode", "requestId", requestId, "err", err)
+		httpx.Error(w, http.StatusBadRequest, "Invalid request body", httpx.CodeBadRequest)
+		return
+	}
+
+	row := lh.db.QueryRowContext(ctx, `
+	INSERT INTO listings(title, description, prices, city)
+	VALUES ($1, $2, $3, $4)
+	RETURNING id`, req.Title, req.Description, req.Price, req.City)
+	
+	var id string
+	if err := row.Scan(&id); err != nil{
+		lh.logger.Error("failed to insert", "requestId", requestId, "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInvalidRequest)
+		return
+	}
+
+	lh.logger.Info("listing_created", "requestId", requestId, "listing_id", id)
+	
+	w.Header().Set("Content-Type", "application/json") // tell client "this is JSON"
+		w.WriteHeader(http.StatusCreated) // status code 201
+		_ = json.NewEncoder(w).Encode(map[string]string{"id": id})  // convert slice → JSON → write to response
+		// The _ = means "I know this returns an error, but I'm ignoring it here"
 }
