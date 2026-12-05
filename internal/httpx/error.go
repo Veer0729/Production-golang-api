@@ -42,6 +42,7 @@ const (
 type errorPayload struct{ // errorPayload = the inner part (code + message)
 	Code Code `json:"code"`
 	Message string `json:"message"`
+	Field string `json:"field,omitempty"`
 }
 
 type errorEnvelope struct{ // errorEnvelope = the wrapper that puts it under an "error" key
@@ -56,9 +57,18 @@ type errorEnvelope struct{ // errorEnvelope = the wrapper that puts it under an 
 //	}
 //  }
 
+// httpx.Error — generic errors
 func Error(w http.ResponseWriter,status int, message string, code Code){
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 
 	_ = json.NewEncoder(w).Encode(errorEnvelope{Error: errorPayload{Code: code, Message: message}})
+}
+
+// httpx.ValidationError — field-specific errors
+func ValidationError(w http.ResponseWriter,status int, message string, code Code, field string){
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+
+	_ = json.NewEncoder(w).Encode(errorEnvelope{Error: errorPayload{Code: code, Message: message, Field: field}})
 }
